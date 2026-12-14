@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101812">
+<title>Snake Battle | بازی مار دو نفره</title>
+<style>
+:root{color-scheme:dark;--bg:#101812;--panel:#1a261d;--green:#9cff57;--muted:#a8b5a9;--line:#344437;--red:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#203323,#101812 55%);color:#f4f8f2;font-family:Tahoma,Arial,sans-serif;min-height:100vh;padding:18px}
+main{width:min(720px,100%);margin:auto}.brand{text-align:center;margin:8px 0 18px}.brand h1{font-size:clamp(28px,7vw,42px);margin:0;color:var(--green);letter-spacing:1px}.brand p{margin:8px 0;color:var(--muted);font-size:13px}
+.panel{background:#1a261deF;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 12px 35px #0005}
+h2{font-size:17px;margin:0 0 12px}.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+button,input{font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:#111b14;color:white;min-height:46px}
+button{cursor:pointer;font-weight:bold}button.primary{background:var(--green);color:#12200e;border:0}button:disabled{opacity:.45;cursor:not-allowed}
+input{width:100%;direction:ltr;text-align:center}
+.small{font-size:12px;color:var(--muted);line-height:1.8}.status{padding:10px;border-radius:10px;background:#111b14;color:var(--muted);font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+#gameArea{display:none}.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.score{background:#111b14;border:1px solid var(--line);padding:10px;border-radius:12px;text-align:center}.score b{display:block;font-size:26px;color:var(--green);margin-top:5px}.score.p2 b{color:#65c8ff}
+#timer{text-align:center;font-size:24px;font-weight:bold;margin:8px}
+canvas{display:block;width:100%;max-width:560px;aspect-ratio:1/1;margin:auto;background:#0b120d;border:2px solid #405344;border-radius:12px;touch-action:none}
+.controls{display:grid;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(2,56px);gap:7px;justify-content:center;margin:16px auto 4px;direction:ltr}
+.controls button{font-size:22px;padding:0;background:#26372a;border-color:#49624b;touch-action: manipulation}
+.controls button:nth-child(1){grid-column:2;grid-row:1}.controls button:nth-child(2){grid-column:1;grid-row:2}.controls button:nth-child(3){grid-column:2;grid-row:2}.controls button:nth-child(4){grid-column:3;grid-row:2}
+.hidden{display:none!important}.winner{text-align:center;color:var(--green);font-size:20px;font-weight:bold}
+@media(min-width:650px){body{padding:28px}.panel{padding:20px}}
+</style>
+</head>
+<body>
+<main>
+<header class="brand"><h1>🐍 SNAKE BATTLE</h1><p>رقابت دو نفره مارها در یک شبکه</p></header>
+
+<section class="panel" id="lobby">
+  <h2>۱) ساخت اتاق یا ورود به بازی</h2>
+  <div class="row">
+    <button class="primary" id="hostBtn">ساخت اتاق (میزبان)</button>
+    <button id="showJoinBtn">ورود به اتاق</button>
+  </div>
+  <div id="hostInfo" class="hidden" style="margin-top:12px">
+    <p class="small">یک کد دلخواه انگلیسی بساز و همان کد را برای بازیکن دوم بفرست. فقط حروف انگلیسی، عدد، خط تیره و زیرخط؛ حداقل ۳ کاراکتر.</p>
+    <div class="row"><input id="hostCode" placeholder="مثلاً AREF123" maxlength="20"><button id="copyBtn">کپی کد</button></div>
+    <button class="primary" id="createRoomBtn" style="width:100%;margin-top:8px">ایجاد اتاق با این کد</button>
+    <p class="small">مدت بازی را انتخاب کن:</p>
+    <div class="row"><button class="timeBtn primary" data-min="5">۵ دقیقه</button><button class="timeBtn" data-min="10">۱۰ دقیقه</button></div>
+  </div>
+  <div id="joinInfo" class="hidden" style="margin-top:12px">
+    <input id="joinCode" placeholder="کد اتاق میزبان را وارد کن">
+    <button class="primary" id="joinBtn" style="width:100%;margin-top:8px">اتصال به میزبان</button>
+  </div>
+  <div class="status" id="status" style="margin-top:12px">وضعیت: هنوز به اتاقی وصل نشده‌ای.</div>
+  <p class="small">نکته: این نسخه برای اتصال اولیه به سرویس ارتباطی اینترنت لازم دارد. لازم نیست هر دو گوشی به یک هات‌اسپات وصل باشند؛ اینترنت هر دو کافی است.</p>
+</section>
+
+<section class="panel" id="gameArea">
+  <div class="scores">
+    <div class="score">بازیکن ۱ <b id="score1">0</b></div>
+    <div class="score p2">بازیکن ۲ <b id="score2">0</b></div>
+  </div>
+  <div id="timer">05:00</div>
+  <canvas id="board" width="420" height="420"></canvas>
+  <div class="controls" aria-label="کنترل لمسی">
+    <button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+  </div>
+  <p class="small" id="controlHint">برای حرکت از دکمه‌ها استفاده کن. اگر مار برخورد کند، پس از ۳ ثانیه با همان امتیاز برمی‌گردد.</p>
+  <div id="result" class="winner hidden"></div>
+  <button id="backBtn" style="width:100%;margin-top:10px">بازگشت به صفحه اصلی</button>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const status=t=>$('status').textContent='وضعیت: '+t;
+let peer=null,conn=null,isHost=false,game=null,loop=null,sendLoop=null,countdownLoop=null,selectedMinutes=5;
+const SIZE=21,CELL=20;
+const canvas=$('board'),ctx=canvas.getContext('2d');
+const dirs={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+function randomFood(s1,s2){let p;do{p={x:Math.floor(Math.random()*SIZE),y:Math.floor(Math.random()*SIZE)}}while([...s1,...s2].some(v=>v.x===p.x&&v.y===p.y));return p}
+function initialGame(minutes){const a=[{x:4,y:10},{x:3,y:10},{x:2,y:10}],b=[{x:16,y:10},{x:17,y:10},{x:18,y:10}];return {s1:a,s2:b,d1:'right',d2:'left',food:randomFood(a,b),score1:0,score2:0,seconds:minutes*60,over:false,respawn1:0,respawn2:0}}
+function draw(g){
+ ctx.clearRect(0,0,420,420);ctx.fillStyle='#0b120d';ctx.fillRect(0,0,420,420);
+ ctx.strokeStyle='#17251a';ctx.lineWidth=1;for(let i=0;i<=SIZE;i++){ctx.beginPath();ctx.moveTo(i*20,0);ctx.lineTo(i*20,420);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*20);ctx.lineTo(420,i*20);ctx.stroke()}
+ ctx.fillStyle='#ffcf5a';ctx.beginPath();ctx.arc((g.food.x+.5)*20,(g.food.y+.5)*20,7,0,Math.PI*2);ctx.fill();
+ function snake(arr,color){arr.forEach((p,i)=>{ctx.fillStyle=i===0?'#e7ffd7':color;ctx.fillRect(p.x*20+1,p.y*20+1,18,18)})}
+ snake(g.s1,'#8de84b');snake(g.s2,'#55bfff');
+ $('score1').textContent=g.score1;$('score2').textContent=g.score2;
+ $('timer').textContent=String(Math.floor(g.seconds/60)).padStart(2,'0')+':'+String(g.seconds%60).padStart(2,'0');
+}
+function opposite(a,b){return dirs[a].x+dirs[b].x===0&&dirs[a].y+dirs[b].y===0}
+function makeSnake(player,other){
+ const options = player===1
+  ? [{x:2,y:2,d:'right'},{x:2,y:18,d:'right'},{x:18,y:2,d:'left'},{x:18,y:18,d:'left'}]
+  : [{x:18,y:18,d:'left'},{x:18,y:2,d:'left'},{x:2,y:18,d:'right'},{x:2,y:2,d:'right'}];
+ for(const o of options){
+  const dx=dirs[o.d].x,dy=dirs[o.d].y;
+  const body=[0,1,2].map(i=>({x:o.x-dx*i,y:o.y-dy*i}));
+  if(body.every(p=>p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE&&!other.some(q=>q.x===p.x&&q.y===p.y))){
+   game[player===1?'d1':'d2']=o.d;return body;
+  }
+ }
+ const x=player===1?3:17,y=player===1?3:17;
+ return [{x,y},{x:Math.max(0,x-1),y},{x:Math.max(0,x-2),y}];
+}
+function step(){
+ if(!game||game.over)return;
+ // سه ثانیه پس از برخورد، مار با امتیاز قبلی برمی‌گردد.
+ if(game.respawn1>0){game.respawn1--;if(game.respawn1===0)game.s1=makeSnake(1,game.s2);}
+ if(game.respawn2>0){game.respawn2--;if(game.respawn2===0)game.s2=makeSnake(2,game.s1);}
+ function move(snake,dir){return [{x:snake[0].x+dirs[dir].x,y:snake[0].y+dirs[dir].y},...snake.slice(1)];}
+ function crashed(head,body,other){
+  return head.x<0||head.y<0||head.x>=SIZE||head.y>=SIZE||
+   body.slice(1).some(p=>p.x===head.x&&p.y===head.y)||
+   other.some(p=>p.x===head.x&&p.y===head.y);
+ }
+ let n1=game.s1.length?move(game.s1,game.d1):[];
+ let n2=game.s2.length?move(game.s2,game.d2):[];
+ let hit1=n1.length&&crashed(n1[0],game.s1,game.s2);
+ let hit2=n2.length&&crashed(n2[0],game.s2,game.s1);
+ if(n1.length&&n2.length&&n1[0].x===n2[0].x&&n1[0].y===n2[0].y){hit1=true;hit2=true;}
+ if(hit1){game.s1=[];game.respawn1=19;}
+ else if(n1.length){
+  const ate=n1[0].x===game.food.x&&n1[0].y===game.food.y;
+  game.s1=ate?[n1[0],...game.s1]:n1;
+  if(ate){game.score1++;game.food=randomFood(game.s1,game.s2);}
+ }
+ if(hit2){game.s2=[];game.respawn2=19;}
+ else if(n2.length){
+  const ate=n2[0].x===game.food.x&&n2[0].y===game.food.y;
+  game.s2=ate?[n2[0],...game.s2]:n2;
+  if(ate){game.score2++;game.food=randomFood(game.s1,game.s2);}
+ }
+ draw(game);
+}
+function finish(){
+ if(loop)clearInterval(loop);if(sendLoop)clearInterval(sendLoop);if(countdownLoop)clearInterval(countdownLoop);
+ const msg=game.score1===game.score2?'بازی مساوی شد!':game.score1>game.score2?'بازیکن ۱ برنده شد!':'بازیکن ۲ برنده شد!';
+ $('result').textContent=msg+'  |  پایان بازی';$('result').classList.remove('hidden');
+ if(isHost&&conn)conn.send({type:'state',game});
+}
+function startGame(minutes){
+ if(!isHost||!conn)return;
+ game=initialGame(minutes);$('lobby').classList.add('hidden');$('gameArea').style.display='block';$('result').classList.add('hidden');draw(game);
+ conn.send({type:'start',game});status('بازی شروع شد.');runHost();
+}
+function runHost(){
+ if(loop)clearInterval(loop);if(sendLoop)clearInterval(sendLoop);if(countdownLoop)clearInterval(countdownLoop);
+ loop=setInterval(()=>{if(!game||game.over)return;step()},160);
+ countdownLoop=setInterval(()=>{if(!game||game.over)return;game.seconds--;if(game.seconds<=0){game.seconds=0;game.over=true;finish()}draw(game)},1000);
+ sendLoop=setInterval(()=>{if(conn&&game)conn.send({type:'state',game})},100);
+}
+function setDirection(dir){
+ if(!game||game.over)return;
+ const key=isHost?'d1':'d2',current=game[key];
+ if(!opposite(current,dir))game[key]=dir;
+ if(!isHost&&conn)conn.send({type:'input',dir});
+}
+document.querySelectorAll('[data-dir]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();setDirection(b.dataset.dir)})});
+document.addEventListener('keydown',e=>{const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};if(map[e.key]){e.preventDefault();setDirection(map[e.key])}});
+$('hostBtn').onclick=()=>{
+  $('hostInfo').classList.remove('hidden');
+  $('joinInfo').classList.add('hidden');
+  $('hostCode').focus();
+  status('کد دلخواهت را وارد کن و سپس «ایجاد اتاق با این کد» را بزن.');
+};
+$('createRoomBtn').onclick=()=>{
+  if(!window.Peer){status('کتابخانه ارتباطی بارگذاری نشد؛ اینترنت را بررسی و صفحه را دوباره باز کن.');return}
+  const roomId=$('hostCode').value.trim();
+  if(!/^[A-Za-z0-9][A-Za-z0-9_-]{1,18}[A-Za-z0-9]$/.test(roomId)){status('کد باید ۳ تا ۲۰ کاراکتر باشد؛ فقط حروف انگلیسی، عدد، - و _ مجاز است.');$('hostCode').focus();return}
+  isHost=true;
+  $('createRoomBtn').disabled=true;
+  $('hostBtn').disabled=true;
+  peer=new Peer(roomId);
+  peer.on('open',id=>{status('اتاق با کد '+id+' ساخته شد. همین کد را به بازیکن دوم بده.')});
+  peer.on('connection',c=>{if(conn){c.close();return}conn=c;status('بازیکن دوم متصل شد. حالا زمان بازی را انتخاب کن.');conn.on('data',onData);conn.on('close',()=>status('اتصال بازیکن دوم قطع شد.'))});
+  peer.on('error',e=>{
+    $('createRoomBtn').disabled=false;
+    $('hostBtn').disabled=false;
+    status(e.type==='unavailable-id'?'این کد اتاق قبلاً استفاده شده؛ یک کد دیگر انتخاب کن.':'خطای اتصال: '+e.type+'. اینترنت و کد اتاق را بررسی کن.');
+  });
+};
+$('showJoinBtn').onclick=()=>{$('joinInfo').classList.remove('hidden');$('hostInfo').classList.add('hidden')};
+$('joinBtn').onclick=()=>{
+ const id=$('joinCode').value.trim();if(!id){status('کد اتاق را وارد کن.');return}
+ if(!window.Peer){status('کتابخانه ارتباطی بارگذاری نشد؛ اینترنت را بررسی کن.');return}
+ isHost=false;peer=new Peer();
+ peer.on('open',()=>{conn=peer.connect(id,{reliable:true});status('در حال اتصال به میزبان...');conn.on('open',()=>{status('وصل شدی؛ منتظر شروع میزبان بمان.');$('lobby').classList.add('hidden')});conn.on('data',onData);conn.on('error',()=>status('اتصال برقرار نشد؛ کد اتاق را بررسی کن.'));conn.on('close',()=>status('اتصال قطع شد.'))});
+ peer.on('error',e=>status('خطای اتصال: '+e.type));
+};
+function onData(data){
+ if(!data)return;
+ if(data.type==='input'&&isHost&&game&&!game.over){if(!opposite(game.d2,data.dir))game.d2=data.dir}
+ if(data.type==='start'&&!isHost){game=data.game;$('lobby').classList.add('hidden');$('gameArea').style.display='block';$('result').classList.add('hidden');draw(game)}
+ if(data.type==='state'&&!isHost){game=data.game;draw(game);if(game.over){$('result').textContent=game.score1===game.score2?'بازی مساوی شد!':game.score1>game.score2?'بازیکن ۱ برنده شد!':'بازیکن ۲ برنده شد!';$('result').classList.remove('hidden')}}
+}
+document.querySelectorAll('.timeBtn').forEach(b=>b.onclick=()=>{selectedMinutes=Number(b.dataset.min);if(!conn){status('اول باید بازیکن دوم متصل شود.');return}startGame(selectedMinutes)});
+$('copyBtn').onclick=async()=>{const code=$('hostCode').value.trim();if(!code){status('اول کد اتاق را وارد کن.');return}try{await navigator.clipboard.writeText(code);status('کد اتاق کپی شد.')}catch(e){$('hostCode').select();status('کد را انتخاب کن و کپی کن.')}};
+$('backBtn').onclick=()=>location.reload();
+})();
+</script>
+</body>
+</html>
